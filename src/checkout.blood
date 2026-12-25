@@ -1,0 +1,124 @@
+/// A checkout with one "Pay" button, a server and a card provider, written as a state machine.
+///
+/// The customer can tap Pay again after a timeout, while the first attempt may still be running on
+/// the server. The rule: whatever order things happen in, the card is charged at most once.
+namespace checkout
+
+/// How the server protects itself from charging twice.
+@derive(Copy, Eq, Show)
+pub enum Fix {
+    /// Charge on every request.
+    Nothing
+    /// Look the order up first, and stop if it is already paid.
+    CheckOrder
+    /// Check the order, and send the card provider one idempotency key per order.
+    OrderKey
+}
+
+/// What the customer sees.
+@derive(Copy, Eq, Hash)
+pub enum Screen { PayButton, Spinner, TryAgain, ThankYou }
+
+/// How far one attempt has got on the server.
+@derive(Copy, Eq, Hash)
+pub enum Stage { Unused, Received, Approved, Charged, Saved, Closed }
+
+/// Three taps of Pay are enough to find the bug, and keep the search small.
+pub const ATTEMPTS: u64 = 3
+
+@derive(Copy, Eq, Hash)
+pub struct State {
+    pub screen: Screen
+    pub attempts: [Stage; 3]
+    pub order_paid: bool
+    pub charges: u8
+}
+
+/// One thing that can happen next. Attempts count from 0.
+@derive(Copy, Eq, Hash)
+pub enum Action {
+    Tap
+    Check { attempt: u64 }
+    Charge { attempt: u64 }
+    Save { attempt: u64 }
+    Reply { attempt: u64 }
+    Timeout
+}
+
+pub fn start() -> State {
+    State { screen: .PayButton, attempts: [.Unused, .Unused, .Unused], order_paid: false, charges: 0 }
+}
+
+/// How many times the customer has tapped Pay.
+pub fn State.taps(s: State) -> u64 {
+    let n: u64 = 0
+    for stage in s.attempts {
+        if stage != Stage.Unused { n += 1 }
+    }
+    n
+}
+
+/// `s` with one attempt moved to `stage`.
+priv fn State.at(s: State, attempt: u64, stage: Stage) -> State {
+    let next = s
+    next.attempts[attempt] = stage
+    next
+}
+
+/// The state after `a`, or `.None` if `a` can't happen now.
+pub fn step(fix: Fix, s: State, a: Action) -> Option<State> {
+    match a {
+        .Tap => {
+            let taps = s.taps()
+            if taps == ATTEMPTS || (s.screen != Screen.PayButton && s.screen != Screen.TryAgain) { return .None }
+            .Some(State { screen: .Spinner, ..s.at(taps, .Received) })
+        }
+        .Check(i) => {
+            if fix == Fix.Nothing || s.attempts[i] != Stage.Received { return .None }
+            .Some(s.at(i, if s.order_paid { Stage.Saved } else { Stage.Approved }))
+        }
+        .Charge(i) => {
+            let ready = if fix == Fix.Nothing { Stage.Received } else { Stage.Approved }
+            if s.attempts[i] != ready { return .None }
+            // The provider ignores a second charge that carries a key it has already seen.
+            let ignored = fix == Fix.OrderKey && s.charges > 0
+            .Some(State { charges: if ignored { s.charges } else { s.charges + 1 }, ..s.at(i, .Charged) })
+        }
+        .Save(i) => {
+            if s.attempts[i] != Stage.Charged { return .None }
+            .Some(State { order_paid: true, ..s.at(i, .Saved) })
+        }
+        .Reply(i) => {
+            if s.attempts[i] != Stage.Saved { return .None }
+            // The page only listens to the latest attempt.
+            let heard = s.screen == Screen.Spinner && i + 1 == s.taps()
+            .Some(State { screen: if heard { Screen.ThankYou } else { s.screen }, ..s.at(i, .Closed) })
+        }
+        .Timeout => {
+            if s.screen != Screen.Spinner { return .None }
+            .Some(State { screen: .TryAgain, ..s })
+        }
+    }
+}
+
+/// Every action that exists, whether or not it can happen now.
+pub fn all_actions() -> Vec<Action> {
+    let out: Vec<Action> = [Action.Tap]
+    for i in 0..ATTEMPTS { out.push(Action.Check(i)) }
+    for i in 0..ATTEMPTS { out.push(Action.Charge(i)) }
+    for i in 0..ATTEMPTS { out.push(Action.Save(i)) }
+    for i in 0..ATTEMPTS { out.push(Action.Reply(i)) }
+    out.push(Action.Timeout)
+    out
+}
+
+pub fn Action.describe(a: Action) -> str {
+    match a {
+        .Tap => "Customer taps Pay"
+        .Check(i) => "Server checks the order for attempt ${i + 1}"
+        .Charge(i) => "Card provider gets the charge for attempt ${i + 1}"
+        .Save(i) => "Server marks the order paid for attempt ${i + 1}"
+        .Reply(i) => "Server replies to attempt ${i + 1}"
+        .Timeout => "Page times out and shows Try again"
+    }
+}

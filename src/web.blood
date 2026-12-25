@@ -1,0 +1,79 @@
+/// What the browser page calls. States and actions cross as plain numbers, and every rule stays in
+/// Blood: the page asks which steps can happen and what they lead to.
+namespace checkout.web
+
+priv const STAGES: [checkout.Stage; 6] = [.Unused, .Received, .Approved, .Charged, .Saved, .Closed]
+priv const SCREENS: [checkout.Screen; 4] = [.PayButton, .Spinner, .TryAgain, .ThankYou]
+
+priv fn fix_of(n: u32) -> checkout.Fix {
+    match n { 0 => .Nothing, 1 => .CheckOrder, _ => .OrderKey }
+}
+
+priv fn index_of<T: Eq>(items: [T], wanted: T) -> u32 {
+    for i in 0..items.len() {
+        if items[i] == wanted { return i.to_u32() }
+    }
+    0
+}
+
+/// Bits 0-1 screen, 2-10 one stage per attempt, 11 order paid, 12-13 charges.
+pub fn pack(s: checkout.State) -> u32 {
+    let n = index_of(SCREENS, s.screen)
+    for i in 0..checkout.ATTEMPTS { n |= index_of(STAGES, s.attempts[i]) << (2 + 3 * i.to_u32()) }
+    if s.order_paid { n |= 1 << 11 }
+    n | s.charges.to_u32() << 12
+}
+
+pub fn unpack(n: u32) -> checkout.State {
+    let s = checkout.start()
+    s.screen = SCREENS[(n & 3).to_u64()]
+    for i in 0..checkout.ATTEMPTS { s.attempts[i] = STAGES[(n >> (2 + 3 * i.to_u32()) & 7).to_u64()] }
+    s.order_paid = (n >> 11 & 1) == 1
+    s.charges = (n >> 12 & 3).to_u8()
+    s
+}
+
+@export("checkout_start")
+pub fn web_start() -> u32 { pack(checkout.start()) }
+
+/// One bit per action that can happen now, in the order of `checkout.all_actions`.
+@export("checkout_moves")
+pub fn web_moves(fix: u32, state: u32) -> u32 {
+    let bits: u32 = 0
+    let actions = checkout.all_actions()
+    for i in 0..actions.len() {
+        if checkout.step(fix_of(fix), unpack(state), actions[i]) is .Some(_) { bits |= 1 << i.to_u32() }
+    }
+    bits
+}
+
+/// The state after action number `action`, or `state` itself if it can't happen now.
+@export("checkout_step")
+pub fn web_step(fix: u32, state: u32, action: u32) -> u32 {
+    let actions = checkout.all_actions()
+    match checkout.step(fix_of(fix), unpack(state), actions[action.to_u64()]) {
+        .Some(next) => pack(next)
+        .None => state
+    }
+}
+
+/// Runs the search and fills `out`: verdict (0 undecided, 1 safe, 2 broken), then either states and
+/// transitions, or the number of steps and each step's action number.
+@export("checkout_search")
+pub fn web_search(fix: u32, mut out: [u32]) {
+    match checkout.search(fix_of(fix)) {
+        .Safe { states, transitions } => {
+            out[0] = 1; out[1] = states.to_u32(); out[2] = transitions.to_u32()
+        }
+        .Broken(steps) => {
+            out[0] = 2; out[1] = steps.len().to_u32()
+            let actions = checkout.all_actions()
+            for i in 0..steps.len() {
+                for j in 0..actions.len() {
+                    if actions[j] == steps[i] { out[i + 2] = j.to_u32() }
+                }
+            }
+        }
+        .Undecided => out[0] = 0
+    }
+}

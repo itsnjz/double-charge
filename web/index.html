@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Double charge finder</title>
+<meta name="claude:search" content="An interactive checkout that can charge a card twice. Pick how the server protects itself, choose what happens next from the customer page, the server and the card provider, or let a model checker written in the Blood programming language find the shortest sequence that breaks it. Shows a phone screen, server attempts, a card statement and a numbered list of steps.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+/* Layout: the steps run down the left like a log; the customer, the server and the card sit side by side. */
+:root {
+  --paper: #e9eff1; --sheet: #fbfdfd; --ink: #14282f; --quiet: #54686f; --rule: #c3d0d4;
+  --action: #0b5c72; --on-action: #ffffff; --alarm: #b8261b; --alarm-wash: #fbe3df; --safe: #1c6b45; --safe-wash: #dcf0e4;
+  --display: "Schibsted Grotesk", "Segoe UI", sans-serif; --data: "Martian Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0f1b20; --sheet: #18282e; --ink: #e4eef0; --quiet: #9ab0b7; --rule: #324a52;
+  --action: #7cc9dd; --on-action: #0b1b20; --alarm: #ff8f80; --alarm-wash: #44211e; --safe: #7fd3a4; --safe-wash: #17382a; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --paper: #0f1b20; --sheet: #18282e; --ink: #e4eef0; --quiet: #9ab0b7; --rule: #324a52;
+  --action: #7cc9dd; --on-action: #0b1b20; --alarm: #ff8f80; --alarm-wash: #44211e; --safe: #7fd3a4; --safe-wash: #17382a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--display); }
+main { max-width: 1180px; margin: 0 auto; padding: 32px 20px 40px; display: grid; gap: 22px; }
+h1, h2, p, ol { margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: .95rem; font-weight: 700; }
+.lede { color: var(--quiet); max-width: 65ch; margin-top: 10px; }
+button { font: 500 .9rem/1.25 var(--display); color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.do { background: var(--sheet); color: var(--action); border: 1.5px solid var(--action); border-radius: 6px; padding: 8px 12px; min-height: 40px; }
+.do:hover, .do.main { background: var(--action); color: var(--on-action); }
+.do:disabled { opacity: .45; cursor: default; }
+
+.fixes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.fixes button { background: var(--sheet); border: 0; border-left: 1.5px solid var(--ink); padding: 11px 14px; text-align: left; display: grid; gap: 2px; align-content: start; }
+.fixes button:first-child { border-left: 0; }
+.fixes b { font-weight: 700; } .fixes span { color: var(--quiet); font-size: .82rem; }
+.fixes [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.fixes [aria-pressed="true"] span { color: inherit; opacity: .78; }
+.fixes button:focus-visible { outline-offset: -5px; }
+
+.verdict { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 8px; background: var(--sheet); border: 1.5px solid var(--rule); }
+.verdict strong { display: block; font-size: 1.2rem; line-height: 1.25; } .verdict small { font-size: .88rem; color: var(--quiet); }
+.verdict.bad { background: var(--alarm-wash); border-color: var(--alarm); } .verdict.bad strong { color: var(--alarm); }
+.verdict.good { background: var(--safe-wash); border-color: var(--safe); } .verdict.good strong { color: var(--safe); }
+.verdict.bad small, .verdict.good small { color: var(--ink); }
+.verdict div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.stage { display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 22px; align-items: start; }
+.panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.15fr); gap: 14px; }
+.panel { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 372px; }
+
+.log ol { list-style: none; padding: 0; margin-top: 10px; }
+.log button { width: 100%; display: grid; grid-template-columns: 26px 1fr; gap: 6px; text-align: left; background: none; border: 0; border-left: 3px solid var(--rule); padding: 7px 8px 7px 10px; font-weight: 400; }
+.log i { font: 600 .74rem/1.55 var(--data); color: var(--quiet); }
+.log button:hover { background: var(--sheet); }
+.log [aria-current] { border-color: var(--action); background: var(--sheet); font-weight: 700; }
+.log .hit { border-color: var(--alarm); color: var(--alarm); } .log .hit i { color: inherit; }
+.log p { color: var(--quiet); font-size: .9rem; margin-top: 10px; }
+
+.phone { border: 1.5px solid var(--ink); border-radius: 18px; padding: 20px 14px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
+.phone .price { font: 600 1.5rem/1 var(--data); } .phone p { font-size: .92rem; } .phone .err { color: var(--alarm); font-weight: 700; }
+.spin { width: 30px; height: 30px; margin: 0 auto; border: 3px solid var(--rule); border-top-color: var(--action); border-radius: 50%; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+.try { border-top: 1.5px solid var(--rule); padding-top: 10px; display: grid; gap: 7px; min-height: 86px; align-content: start; }
+.try b { font-size: .88rem; } .try span { font-size: .88rem; color: var(--quiet); } .try.idle { opacity: .55; }
+.order { font: 400 .76rem/1.5 var(--data); display: flex; justify-content: space-between; gap: 8px; }
+.order b { font-weight: 600; } .order .paid { color: var(--safe); }
+
+.line { font: 400 .76rem/1.5 var(--data); display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px; border-radius: 5px; border: 1.5px solid var(--rule); }
+.line span { color: var(--quiet); } .line.dup { background: var(--alarm-wash); border-color: var(--alarm); color: var(--alarm); font-weight: 600; } .line.dup span { color: inherit; }
+.line.skip { border-style: dashed; color: var(--quiet); }
+.total { margin-top: auto; border-top: 1.5px solid var(--ink); padding-top: 10px; font: 600 .84rem/1.4 var(--data); display: flex; justify-content: space-between; }
+.empty { color: var(--quiet); font-size: .9rem; }
+footer { color: var(--quiet); font-size: .86rem; max-width: 78ch; display: grid; gap: 6px; } footer a { color: var(--action); }
+@media (max-width: 920px) { .stage { grid-template-columns: 1fr; } .log { order: 2; } }
+@media (max-width: 720px) { .panels, .fixes { grid-template-columns: 1fr; } .panel { min-height: 0; } .fixes button { border-left: 0; border-top: 1.5px solid var(--ink); } .fixes button:first-child { border-top: 0; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Can this checkout charge a card twice?</h1>
+    <p class="lede">Pages time out, people tap Pay again, and the first attempt may still be running. Pick how the server protects itself, then choose what happens next, or let Blood look for a way to break it.</p>
+  </header>
+
+  <div class="fixes" id="fixes" role="group" aria-label="How the server protects itself">
+    <button data-fix="0"><b>No protection</b><span>Charge on every request</span></button>
+    <button data-fix="1"><b>Check the order first</b><span>Stop if it is already paid</span></button>
+    <button data-fix="2"><b>One key per order</b><span>The card provider ignores repeats</span></button>
+  </div>
+
+  <section class="verdict" id="verdict" aria-live="polite">
+    <div><strong id="headline">Loading the checker</strong><small id="detail"></small></div>
+    <div><button class="do main" id="find">Find a way to break it</button><button class="do" id="reset">Start over</button></div>
+  </section>
+
+  <div class="stage">
+    <section class="log"><h2>What happened</h2><ol id="log"></ol><p id="logHint"></p></section>
+    <div class="panels">
+      <section class="panel"><h2>Customer</h2><div class="phone" id="phone"></div><div id="phoneMoves"></div></section>
+      <section class="panel"><h2>Your server</h2><div id="server" style="display:contents"></div></section>
+      <section class="panel"><h2>Card statement</h2><div id="card" style="display:contents"></div></section>
+    </div>
+  </div>
+
+  <footer>
+    <p id="meta"></p>
+    <p>This checks a small model of a checkout with up to three taps of Pay, not a real payment system. The rules and the search are written in <a href="https://blood-lang.org/">Blood</a>, an early pre-alpha language, and compiled to WebAssembly.</p>
+  </footer>
+</main>
+
+<script>
+const WASM = "__WASM__";
+const $ = id => document.getElementById(id);
+const PRICE = 49;
+// Same order as checkout.all_actions in src/checkout.blood.
+const TIMEOUT = 13;
+const kind = a => a === 0 ? "tap" : a === TIMEOUT ? "timeout" : ["check", "charge", "save", "reply"][Math.floor((a - 1) / 3)];
+const attemptOf = a => (a - 1) % 3;
+const BUTTON = { check: "Check the order", charge: "Send the charge", save: "Mark order paid", reply: "Send the reply" };
+const STAGE = ["Not used", "Request received", "Order not paid yet, go ahead", "Card charged, order not saved", "Order is paid", "Reply sent"];
+
+let blood, fix = 1, steps = [], at = 0, timer, verdict = null, searchMs = 0;
+
+const unpack = n => ({ screen: n & 3, stages: [0, 1, 2].map(i => n >> (2 + 3 * i) & 7), paid: n >> 11 & 1, charges: n >> 12 & 3 });
+const stateAt = i => i ? steps[i - 1].after : blood.checkout_start();
+const add = action => steps.push({ action, after: blood.checkout_step(fix, stateAt(steps.length), action) });
+
+function search() {
+  const out = blood.blood_alloc(256, 16) >>> 0;
+  const t = performance.now();
+  blood.checkout_search(fix, out, 64);
+  searchMs = performance.now() - t;
+  const n = Array.from(new Uint32Array(blood.memory.buffer, out, 64));
+  blood.blood_free(out, 256);
+  return n[0] === 2 ? { broken: n.slice(2, 2 + n[1]) } : n[0] === 1 ? { states: n[1], transitions: n[2] } : { undecided: true };
+}
+
+function sentence(a, before, after) {
+  const k = kind(a), nth = ["first", "second", "third"][attemptOf(a)], b = unpack(before), n = unpack(after);
+  if (k === "tap") return b.screen === 2 ? "Customer taps Pay again" : "Customer taps Pay";
+  if (k === "timeout") return "The page gives up waiting";
+  if (k === "check") return n.stages[attemptOf(a)] === 4 ? `The ${nth} attempt sees the order is paid` : `The ${nth} attempt sees the order is not paid`;
+  if (k === "charge") return n.charges === b.charges ? `The ${nth} attempt charges the card, and the repeat is ignored` : `The ${nth} attempt charges the card`;
+  if (k === "save") return `The ${nth} attempt marks the order paid`;
+  return `The server replies to the ${nth} attempt`;
+}
+
+const button = (a, label) => `<button class="do" data-act="${a}">${label}</button>`;
+
+function draw() {
+  const raw = stateAt(at), s = unpack(raw), moves = blood.checkout_moves(fix, raw), can = a => moves >> a & 1;
+  document.querySelectorAll("[data-fix]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.fix === fix));
+
+  $("phone").innerHTML = [
+    `<p>Pour-over kettle</p><p class="price">$${PRICE}.00</p>${button(0, `Pay $${PRICE}`)}`,
+    `<div class="spin"></div><p>Processing your payment</p>`,
+    `<p class="err">Something went wrong</p><p>Please try again.</p>${can(0) ? button(0, `Pay $${PRICE}`) : ""}`,
+    `<p><b>Thank you</b></p><p>Your kettle is on its way.</p>`][s.screen];
+  $("phoneMoves").innerHTML = can(TIMEOUT) ? button(TIMEOUT, "Let the page time out") : "";
+
+  $("server").innerHTML = `<p class="order"><span>Order 1042</span><b class="${s.paid ? "paid" : ""}">${s.paid ? "paid" : "not paid"}</b></p>` +
+    s.stages.map((stage, i) => {
+      const next = [1, 4, 7, 10].map(k => k + i).filter(can);
+      return `<div class="try ${stage ? "" : "idle"}"><b>Attempt ${i + 1}</b><span>${STAGE[stage]}</span>${next.map(a => button(a, BUTTON[kind(a)])).join("")}</div>`;
+    }).join("");
+
+  const sent = steps.slice(0, at).filter(x => kind(x.action) === "charge").length;
+  let lines = "";
+  for (let i = 0; i < s.charges; i++) lines += `<div class="line ${i ? "dup" : ""}"><b>KETTLE &amp; CO</b><b>$${PRICE}.00</b><span>${i ? "Charged again" : "Order 1042"}</span></div>`;
+  for (let i = s.charges; i < sent; i++) lines += `<div class="line skip"><b>Repeat ignored</b><b>$0.00</b><span>Same key, order 1042</span></div>`;
+  $("card").innerHTML = (lines || `<p class="empty">No charges yet.</p>`) + `<p class="total"><span>Total</span><span>$${s.charges * PRICE}.00</span></p>`;
+
+  $("log").innerHTML = steps.map((x, i) => {
+    const before = stateAt(i), hit = unpack(x.after).charges > 1 && unpack(before).charges < 2;
+    return `<li><button data-at="${i + 1}" class="${hit ? "hit" : ""}" ${i + 1 === at ? 'aria-current="step"' : ""}><i>${i + 1}</i><span>${sentence(x.action, before, x.after)}</span></button></li>`;
+  }).join("");
+  $("logHint").textContent = steps.length ? "Select a step to go back to it." : "Nothing yet. Start by tapping Pay.";
+
+  let tone = "", head, detail;
+  if (s.charges > 1) {
+    tone = "bad"; head = `The card was charged ${s.charges === 2 ? "twice" : "three times"}`;
+    detail = verdict?.broken ? `Blood tries the shortest sequences first. The quickest way to break this takes ${verdict.broken.length} steps.` : `You broke it in ${steps.findIndex(x => unpack(x.after).charges > 1) + 1} steps.`;
+  } else if (verdict?.states) {
+    tone = "good"; head = "Nothing you can do charges it twice";
+    detail = `Blood checked all ${verdict.states.toLocaleString("en-US")} states this checkout can reach.`;
+  } else if (verdict?.undecided) { head = "The search stopped early"; detail = "Nothing was proved either way."; }
+  else if (verdict?.broken) { head = "Replaying what Blood found"; detail = `${verdict.broken.length} steps, one at a time.`; }
+  else { head = "Charged correctly so far"; detail = "Use the buttons below to decide what happens next."; }
+  $("verdict").className = `verdict ${tone}`; $("headline").textContent = head; $("detail").textContent = detail;
+}
+
+function reset() { clearInterval(timer); steps = []; at = 0; verdict = null; draw(); }
+
+function find(animate) {
+  reset();
+  verdict = search();
+  $("meta").textContent = `The last search took ${searchMs < 1 ? "under 1" : Math.round(searchMs)} ms in your browser. The whole Blood program is ${(atob(WASM).length / 1024).toFixed(0)} KB.`;
+  (verdict.broken ?? []).forEach(add);
+  if (animate && steps.length && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    timer = setInterval(() => { at++; draw(); if (at >= steps.length) clearInterval(timer); }, 900);
+  else at = steps.length;
+  draw();
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "find") return find(true);
+  if (b.id === "reset") return reset();
+  if (b.dataset.fix) { fix = +b.dataset.fix; return reset(); }
+  clearInterval(timer);
+  if (b.dataset.at) { at = +b.dataset.at; return draw(); }
+  if (b.dataset.act) { steps.length = at; verdict = null; add(+b.dataset.act); at++; draw(); }
+});
+
+WebAssembly.instantiate(Uint8Array.from(atob(WASM), c => c.charCodeAt(0)), {}).then(({ instance }) => {
+  blood = instance.exports;
+  blood.__wasm_call_ctors?.();
+  const boot = saved => {
+    if (saved?.steps) { fix = saved.fix; saved.steps.forEach(add); at = saved.at; draw(); } else find(false);
+  };
+  const hot = window.claude?.hot;
+  hot?.snapshot(() => ({ fix, at, steps: steps.map(x => x.action) }));
+  hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}).catch(err => { $("headline").textContent = "The checker did not load"; $("detail").textContent = String(err); });
+</script>
+</body>
+</html>

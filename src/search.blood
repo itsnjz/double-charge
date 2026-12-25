@@ -1,0 +1,46 @@
+/// The exhaustive search: every order the steps can happen in, shortest first.
+namespace checkout
+
+@derive(Copy)
+pub struct Checkout { pub fix: Fix }
+
+impl verify.Named<Action> for Checkout {
+    fn action_name(_m: Self, a: Action) -> str { a.describe() }
+}
+
+impl verify.Model<State, Action> for Checkout {
+    fn init(_m: Self, mut out: Vec<State>) { out.push(start()) }
+    fn actions(m: Self, s: State, mut out: Vec<Action>) {
+        for a in all_actions() {
+            if step(m.fix, s, a) is .Some(_) { out.push(a) }
+        }
+    }
+    fn step(m: Self, s: State, a: Action) -> Option<State> { step(m.fix, s, a) }
+    fn check(_m: Self, s: State, mut broken: Vec<verify.FailureId>) {
+        if s.charges > 1 {
+            broken.push(verify.FailureId.invariant("checkout", verify.FailureKind.Custom("card charged twice")))
+        }
+        if s.screen == Screen.ThankYou && s.charges == 0 {
+            broken.push(verify.FailureId.invariant("checkout", verify.FailureKind.Custom("thanked without a charge")))
+        }
+    }
+}
+
+/// What the search decided about one fix.
+pub enum Verdict {
+    /// No reachable state breaks a rule.
+    Safe { states: u64, transitions: u64 }
+    /// The shortest way to break one.
+    Broken { steps: Vec<Action> }
+    /// The search stopped early. Never treat this as safe.
+    Undecided
+}
+
+pub fn search(fix: Fix) -> Verdict {
+    let found = verify.spec<Checkout, State, Action>(Checkout { fix }).try_explore(.{ name: "checkout" })
+    match found.verdict {
+        .Proved(.Graph { states, edges, .. }) => .Safe { states, transitions: edges }
+        .Violated { witness: .Trace { steps, .. }, .. } => .Broken(steps.clone())
+        _ => .Undecided
+    }
+}

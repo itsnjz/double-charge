@@ -1,0 +1,8 @@
+/// A checkout flow, checked for double charges in every order its steps can happen.
+Package {
+    name: "double-charge"
+    version: "0.1.0"
+    entry: "checkout.main"
+    ffi: Ffi { symbols: ["checkout_*"] }
+    deps: [Dep { name: "verify", source: .Blood }]
+}

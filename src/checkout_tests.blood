@@ -1,0 +1,53 @@
+namespace checkout
+
+/// Runs `actions` in order. Fails the test if one of them can't happen.
+priv fn play(fix: Fix, actions: Vec<Action>) -> State needs { std.test.Asserts } {
+    let s = start()
+    for a in actions {
+        let next = step(fix, s, a)
+        assert next is .Some(_)
+        s = next ?? s
+    }
+    s
+}
+
+// The tests most of us would write for "check the order first". They all pass.
+
+test "paying once charges once" {
+    let s = play(.CheckOrder, [.Tap, .Check(0), .Charge(0), .Save(0), .Reply(0)])
+    assert s.screen == Screen.ThankYou && s.charges == 1
+}
+
+test "a retry after a lost reply does not charge again" {
+    let s = play(.CheckOrder, [.Tap, .Check(0), .Charge(0), .Save(0), .Timeout, .Tap, .Check(1), .Reply(1)])
+    assert s.screen == Screen.ThankYou && s.charges == 1
+}
+
+test "Pay can't be tapped twice while the page is waiting" {
+    let s = play(.CheckOrder, [.Tap])
+    assert step(.CheckOrder, s, .Tap) is .None
+}
+
+// The search tries every order instead of the ones we thought of.
+
+test "no protection charges twice" {
+    assert search(.Nothing) is .Broken(_)
+}
+
+test "checking the order first still charges twice" {
+    let .Broken(steps) = search(.CheckOrder) else { assert false; return }
+    assert play(.CheckOrder, steps).charges == 2
+}
+
+test "one key per order never charges twice" {
+    assert search(.OrderKey) is .Safe { .. }
+}
+
+test "every state on a random walk survives the trip to the browser" (seed: u64, mut random: std.Tape) {
+    let s = start()
+    let actions = all_actions()
+    for _ in 0..random.pick(20) {
+        s = step(.CheckOrder, s, actions[random.pick(actions.len())]) ?? s
+        assert checkout.web.unpack(checkout.web.pack(s)) == s
+    }
+}

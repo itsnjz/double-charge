@@ -1,0 +1,31 @@
+/// `blood run`: search all three versions of the server and print what was found.
+namespace checkout
+
+priv fn title(fix: Fix) -> str {
+    match fix {
+        .Nothing => "No protection"
+        .CheckOrder => "Check the order first"
+        .OrderKey => "One idempotency key per order"
+    }
+}
+
+pub fn report(fix: Fix) -> str {
+    let out = "${title(fix)}\n"
+    match search(fix) {
+        .Safe { states, transitions } => {
+            out.push("  SAFE. Checked all $states reachable states ($transitions transitions).\n")
+        }
+        .Broken(steps) => {
+            out.push("  CHARGED TWICE in ${steps.len()} steps:\n")
+            for i in 0..steps.len() { out.push("    ${i + 1}. ${steps[i].describe()}\n") }
+        }
+        .Undecided => out.push("  UNDECIDED. The search stopped early.\n")
+    }
+    out
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for fix in [Fix.Nothing, Fix.CheckOrder, Fix.OrderKey] {
+        std.sys.Stdio.write_out("${report(fix)}\n")?
+    }
+}
