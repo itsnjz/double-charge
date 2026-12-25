@@ -14,7 +14,7 @@ Pages time out, people tap Pay again, and the first attempt may still be running
 
 Built with [Claude Code](https://claude.com/claude-code). This is a model with up to three taps of Pay. It is not a real payment system, and it does not prove that one is safe.
 
-Open `dist/index.html` to play with it. It is one file, with the Blood code inside as 49 KB of WebAssembly.
+**[Play with it in your browser](https://itsnjz.github.io/double-charge/)**, or open `dist/index.html`. It is one file, with the Blood code inside as 49 KB of WebAssembly.
 
 ## Files
 
@@ -46,3 +46,7 @@ Blood's README says that checking a one-line change to its own compiler takes ab
 | Nothing changed | 1.6 to 1.8 s |
 
 In a profiled run of 1.88 s, reading the source files took 1.59 s and checking the change took 62 ms. A change in a different file took 3.5 s, and a deliberate type error took 11 s to report. Windows support is experimental.
+
+## License
+
+[MIT](LICENSE)
