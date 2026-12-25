@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Double charge finder</title>
-<meta name="claude:search" content="An interactive checkout that can charge a card twice. Pick how the server protects itself, choose what happens next from the customer page, the server and the card provider, or let a model checker written in the Blood programming language find the shortest sequence that breaks it. Shows a phone screen, server attempts, a card statement and a numbered list of steps.">
+<meta name="claude:search" content="An interactive checkout that can charge a card twice. Pick how the server protects itself, then watch the bug happen one step at a time on the customer page, the server and the card statement, or try to cause it yourself. The checks come from a model checker written in the Blood programming language. Each option shows whether it breaks and why.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <style>
-/* Layout: the steps run down the left like a log; the customer, the server and the card sit side by side. */
+/* Layout: pick a protection, then a player says what is happening in one sentence; the panel where it happens lights up. */
 :root {
   --paper: #e9eff1; --sheet: #fbfdfd; --ink: #14282f; --quiet: #54686f; --rule: #c3d0d4;
   --action: #0b5c72; --on-action: #ffffff; --alarm: #b8261b; --alarm-wash: #fbe3df; --safe: #1c6b45; --safe-wash: #dcf0e4;
@@ -36,31 +36,36 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--action); outlin
 .do:hover, .do.main { background: var(--action); color: var(--on-action); }
 .do:disabled { opacity: .45; cursor: default; }
 
-.fixes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
-.fixes button { background: var(--sheet); border: 0; border-left: 1.5px solid var(--ink); padding: 11px 14px; text-align: left; display: grid; gap: 2px; align-content: start; }
-.fixes button:first-child { border-left: 0; }
-.fixes b { font-weight: 700; } .fixes span { color: var(--quiet); font-size: .82rem; }
-.fixes [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.fixes [aria-pressed="true"] span { color: inherit; opacity: .78; }
-.fixes button:focus-visible { outline-offset: -5px; }
+.fixes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.fixes button { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 13px 15px; text-align: left; display: grid; gap: 3px; align-content: start; }
+.fixes button:hover { border-color: var(--ink); }
+.fixes b { font-weight: 700; font-size: 1.02rem; } .fixes span { color: var(--quiet); font-size: .88rem; }
+.fixes [aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.fixes em { font-style: normal; font-weight: 700; font-size: .88rem; margin-top: 5px; } .fixes .bad { color: var(--alarm); } .fixes .good { color: var(--safe); }
 
-.verdict { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 8px; background: var(--sheet); border: 1.5px solid var(--rule); }
-.verdict strong { display: block; font-size: 1.2rem; line-height: 1.25; } .verdict small { font-size: .88rem; color: var(--quiet); }
-.verdict.bad { background: var(--alarm-wash); border-color: var(--alarm); } .verdict.bad strong { color: var(--alarm); }
-.verdict.good { background: var(--safe-wash); border-color: var(--safe); } .verdict.good strong { color: var(--safe); }
-.verdict.bad small, .verdict.good small { color: var(--ink); }
-.verdict div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+.player { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 14px; }
+.player.bad { background: var(--alarm-wash); border-color: var(--alarm); } .player.good { background: var(--safe-wash); border-color: var(--safe); }
+.say { min-height: 6.9rem; display: grid; gap: 4px; align-content: start; }
+.say small { font-size: .88rem; font-weight: 500; color: var(--quiet); }
+.say strong { font-size: clamp(1.25rem, 2.6vw, 1.7rem); line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+.say p { max-width: 68ch; } .bad .say strong { color: var(--alarm); } .good .say strong { color: var(--safe); }
+.bad .say small, .good .say small { color: var(--ink); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .controls .push { margin-left: auto; }
+.do.plain { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.do.plain:hover { background: none; color: var(--ink); }
 
 .stage { display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 22px; align-items: start; }
-.panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.15fr); gap: 14px; }
-.panel { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 372px; }
+.panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr); gap: 14px; }
+.panel { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 318px; transition: border-color .2s, box-shadow .2s; }
+.panel.now { border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 28%, transparent); }
 
 .log ol { list-style: none; padding: 0; margin-top: 10px; }
 .log button { width: 100%; display: grid; grid-template-columns: 26px 1fr; gap: 6px; text-align: left; background: none; border: 0; border-left: 3px solid var(--rule); padding: 7px 8px 7px 10px; font-weight: 400; }
 .log i { font: 600 .74rem/1.55 var(--data); color: var(--quiet); }
 .log button:hover { background: var(--sheet); }
-.log [aria-current] { border-color: var(--action); background: var(--sheet); font-weight: 700; }
-.log .hit { border-color: var(--alarm); color: var(--alarm); } .log .hit i { color: inherit; }
+.log .later { color: var(--quiet); }
+.log [aria-current] { border-color: var(--action); background: var(--sheet); font-weight: 700; color: var(--ink); }
+.log .hit[aria-current] { border-color: var(--alarm); color: var(--alarm); } .log .hit[aria-current] i { color: inherit; }
 .log p { color: var(--quiet); font-size: .9rem; margin-top: 10px; }
 
 .phone { border: 1.5px solid var(--ink); border-radius: 18px; padding: 20px 14px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
@@ -68,8 +73,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--action); outlin
 .spin { width: 30px; height: 30px; margin: 0 auto; border: 3px solid var(--rule); border-top-color: var(--action); border-radius: 50%; animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 
-.try { border-top: 1.5px solid var(--rule); padding-top: 10px; display: grid; gap: 7px; min-height: 86px; align-content: start; }
-.try b { font-size: .88rem; } .try span { font-size: .88rem; color: var(--quiet); } .try.idle { opacity: .55; }
+.try { border-top: 1.5px solid var(--rule); padding-top: 10px; display: grid; gap: 7px; align-content: start; }
+.try b { font-size: .88rem; } .try span { font-size: .88rem; color: var(--quiet); }
 .order { font: 400 .76rem/1.5 var(--data); display: flex; justify-content: space-between; gap: 8px; }
 .order b { font-weight: 600; } .order .paid { color: var(--safe); }
 
@@ -80,34 +85,37 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--action); outlin
 .empty { color: var(--quiet); font-size: .9rem; }
 footer { color: var(--quiet); font-size: .86rem; max-width: 78ch; display: grid; gap: 6px; } footer a { color: var(--action); }
 @media (max-width: 920px) { .stage { grid-template-columns: 1fr; } .log { order: 2; } }
-@media (max-width: 720px) { .panels, .fixes { grid-template-columns: 1fr; } .panel { min-height: 0; } .fixes button { border-left: 0; border-top: 1.5px solid var(--ink); } .fixes button:first-child { border-top: 0; } }
-@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+@media (max-width: 720px) {
+  main { gap: 16px; padding-top: 22px; } .panels, .fixes { grid-template-columns: 1fr; } .fixes { gap: 8px; } .fixes button { padding: 10px 13px; }
+  .panel { min-height: 0; } .player { padding: 14px; position: sticky; top: 8px; z-index: 1; box-shadow: 0 6px 18px rgb(0 0 0 / .16); } .say { min-height: 8.6rem; } .controls .push { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } .panel { transition: none; } }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Can this checkout charge a card twice?</h1>
-    <p class="lede">Pages time out, people tap Pay again, and the first attempt may still be running. Pick how the server protects itself, then choose what happens next, or let Blood look for a way to break it.</p>
+    <p class="lede">A customer taps Pay, the page times out, so they tap Pay again. Whether they pay once or twice depends on how the server protects itself. Pick one:</p>
   </header>
 
   <div class="fixes" id="fixes" role="group" aria-label="How the server protects itself">
-    <button data-fix="0"><b>No protection</b><span>Charge on every request</span></button>
-    <button data-fix="1"><b>Check the order first</b><span>Stop if it is already paid</span></button>
-    <button data-fix="2"><b>One key per order</b><span>The card provider ignores repeats</span></button>
+    <button data-fix="0"><b>No protection</b><span>Charge on every request</span><em></em></button>
+    <button data-fix="1"><b>Check the order first</b><span>Stop if it is already paid</span><em></em></button>
+    <button data-fix="2"><b>One key per order</b><span>The card provider ignores repeats</span><em></em></button>
   </div>
 
-  <section class="verdict" id="verdict" aria-live="polite">
-    <div><strong id="headline">Loading the checker</strong><small id="detail"></small></div>
-    <div><button class="do main" id="find">Find a way to break it</button><button class="do" id="reset">Start over</button></div>
+  <section class="player" id="player">
+    <div class="say" aria-live="polite"><small id="count"></small><strong id="headline">Loading the checker</strong><p id="detail"></p></div>
+    <div class="controls" id="controls"></div>
   </section>
 
   <div class="stage">
     <section class="log"><h2>What happened</h2><ol id="log"></ol><p id="logHint"></p></section>
     <div class="panels">
-      <section class="panel"><h2>Customer</h2><div class="phone" id="phone"></div><div id="phoneMoves"></div></section>
-      <section class="panel"><h2>Your server</h2><div id="server" style="display:contents"></div></section>
-      <section class="panel"><h2>Card statement</h2><div id="card" style="display:contents"></div></section>
+      <section class="panel" id="p-customer"><h2>Customer</h2><div class="phone" id="phone"></div><div id="phoneMoves"></div></section>
+      <section class="panel" id="p-server"><h2>Your server</h2><div id="server" style="display:contents"></div></section>
+      <section class="panel" id="p-card"><h2>Card statement</h2><div id="card" style="display:contents"></div></section>
     </div>
   </div>
 
@@ -126,19 +134,20 @@ const TIMEOUT = 13;
 const kind = a => a === 0 ? "tap" : a === TIMEOUT ? "timeout" : ["check", "charge", "save", "reply"][Math.floor((a - 1) / 3)];
 const attemptOf = a => (a - 1) % 3;
 const BUTTON = { check: "Check the order", charge: "Send the charge", save: "Mark order paid", reply: "Send the reply" };
-const STAGE = ["Not used", "Request received", "Order not paid yet, go ahead", "Card charged, order not saved", "Order is paid", "Reply sent"];
+const STAGE = ["Not used", "Request received", "Order not paid yet, so go ahead", "Card charged, order not saved yet", "Order is paid", "Reply sent"];
 
-let blood, fix = 1, steps = [], at = 0, timer, verdict = null, searchMs = 0;
+// Watching replays a path the search found. Playing lets the viewer choose what happens.
+let blood, fix = 1, playing = false, steps = [], at = 0, timer = 0, results = [], searchMs = 0;
 
 const unpack = n => ({ screen: n & 3, stages: [0, 1, 2].map(i => n >> (2 + 3 * i) & 7), paid: n >> 11 & 1, charges: n >> 12 & 3 });
 const stateAt = i => i ? steps[i - 1].after : blood.checkout_start();
 const add = action => steps.push({ action, after: blood.checkout_step(fix, stateAt(steps.length), action) });
 
-function search() {
+function search(fix) {
   const out = blood.blood_alloc(256, 16) >>> 0;
   const t = performance.now();
   blood.checkout_search(fix, out, 64);
-  searchMs = performance.now() - t;
+  searchMs += performance.now() - t;
   const n = Array.from(new Uint32Array(blood.memory.buffer, out, 64));
   blood.blood_free(out, 256);
   return n[0] === 2 ? { broken: n.slice(2, 2 + n[1]) } : n[0] === 1 ? { states: n[1], transitions: n[2] } : { undecided: true };
@@ -154,81 +163,127 @@ function sentence(a, before, after) {
   return `The server replies to the ${nth} attempt`;
 }
 
+/** What the step means, for someone who has never built a checkout. */
+function note(a, before, after) {
+  const k = kind(a), i = attemptOf(a), b = unpack(before), n = unpack(after);
+  if (k === "tap") return b.screen === 2 ? "As far as they can tell, the first payment failed." : "The page sends the payment to the server and waits.";
+  if (k === "timeout") return "The customer sees an error, but the server hasn't finished with this attempt.";
+  if (k === "check") return n.stages[i] === 4 ? "So it stops there and charges nothing." : "So it will go ahead and charge the card.";
+  if (k === "charge") return n.charges === b.charges ? "It carries the same key, so the customer pays nothing extra." : "The money has moved, but the order still says it is not paid.";
+  if (k === "save") return fix ? "Any attempt that checks the order from now on will stop." : "But this server never looks at that before it charges.";
+  return n.screen === 3 && b.screen !== 3 ? "The customer sees that the payment worked." : "Nobody hears it. The page had already given up on this attempt.";
+}
+const PANEL = { tap: "customer", timeout: "customer", check: "server", save: "server", reply: "server", charge: "card" };
+const WHY = [
+  "The server charges every request it gets, so a second tap is a second charge.",
+  "One attempt checked the order before another had marked it paid. Both saw “not paid”, so both charged.",
+  "Both attempts carry the same key, so the card provider sees a repeat and ignores it."];
 const button = (a, label) => `<button class="do" data-act="${a}">${label}</button>`;
 
 function draw() {
-  const raw = stateAt(at), s = unpack(raw), moves = blood.checkout_moves(fix, raw), can = a => moves >> a & 1;
-  document.querySelectorAll("[data-fix]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.fix === fix));
+  const raw = stateAt(at), s = unpack(raw), moves = playing ? blood.checkout_moves(fix, raw) : 0, can = a => moves >> a & 1;
+  const step = steps[at - 1], ended = at === steps.length && !playing, twice = s.charges > 1;
+  document.querySelectorAll("[data-fix]").forEach(b => {
+    const r = results[b.dataset.fix], em = b.querySelector("em");
+    b.setAttribute("aria-pressed", +b.dataset.fix === fix);
+    em.className = r.broken ? "bad" : r.states ? "good" : "";
+    em.textContent = r.broken ? `Charged twice in ${r.broken.length} steps` : r.states ? "Never charged twice" : "Not decided";
+  });
 
   $("phone").innerHTML = [
-    `<p>Pour-over kettle</p><p class="price">$${PRICE}.00</p>${button(0, `Pay $${PRICE}`)}`,
+    `<p>Pour-over kettle</p><p class="price">$${PRICE}.00</p>${can(0) ? button(0, `Pay $${PRICE}`) : ""}`,
     `<div class="spin"></div><p>Processing your payment</p>`,
     `<p class="err">Something went wrong</p><p>Please try again.</p>${can(0) ? button(0, `Pay $${PRICE}`) : ""}`,
     `<p><b>Thank you</b></p><p>Your kettle is on its way.</p>`][s.screen];
   $("phoneMoves").innerHTML = can(TIMEOUT) ? button(TIMEOUT, "Let the page time out") : "";
 
   $("server").innerHTML = `<p class="order"><span>Order 1042</span><b class="${s.paid ? "paid" : ""}">${s.paid ? "paid" : "not paid"}</b></p>` +
-    s.stages.map((stage, i) => {
+    (s.stages[0] ? "" : `<p class="empty">Waiting for a payment.</p>`) + s.stages.map((stage, i) => {
       const next = [1, 4, 7, 10].map(k => k + i).filter(can);
-      return `<div class="try ${stage ? "" : "idle"}"><b>Attempt ${i + 1}</b><span>${STAGE[stage]}</span>${next.map(a => button(a, BUTTON[kind(a)])).join("")}</div>`;
+      return stage ? `<div class="try"><b>Attempt ${i + 1}</b><span>${STAGE[stage]}</span>${next.map(a => button(a, BUTTON[kind(a)])).join("")}</div>` : "";
     }).join("");
 
   const sent = steps.slice(0, at).filter(x => kind(x.action) === "charge").length;
   let lines = "";
   for (let i = 0; i < s.charges; i++) lines += `<div class="line ${i ? "dup" : ""}"><b>KETTLE &amp; CO</b><b>$${PRICE}.00</b><span>${i ? "Charged again" : "Order 1042"}</span></div>`;
-  for (let i = s.charges; i < sent; i++) lines += `<div class="line skip"><b>Repeat ignored</b><b>$0.00</b><span>Same key, order 1042</span></div>`;
+  for (let i = s.charges; i < sent; i++) lines += `<div class="line skip"><b>Repeat ignored</b><b>$0.00</b><span>Same key</span></div>`;
   $("card").innerHTML = (lines || `<p class="empty">No charges yet.</p>`) + `<p class="total"><span>Total</span><span>$${s.charges * PRICE}.00</span></p>`;
+  for (const p of ["customer", "server", "card"]) $("p-" + p).classList.toggle("now", !!step && PANEL[kind(step.action)] === p);
 
   $("log").innerHTML = steps.map((x, i) => {
-    const before = stateAt(i), hit = unpack(x.after).charges > 1 && unpack(before).charges < 2;
-    return `<li><button data-at="${i + 1}" class="${hit ? "hit" : ""}" ${i + 1 === at ? 'aria-current="step"' : ""}><i>${i + 1}</i><span>${sentence(x.action, before, x.after)}</span></button></li>`;
+    const before = stateAt(i), hit = unpack(x.after).charges > Math.max(1, unpack(before).charges);
+    return `<li><button data-at="${i + 1}" class="${hit ? "hit" : ""} ${i >= at ? "later" : ""}" ${i + 1 === at ? 'aria-current="step"' : ""}><i>${i + 1}</i><span>${sentence(x.action, before, x.after)}</span></button></li>`;
   }).join("");
-  $("logHint").textContent = steps.length ? "Select a step to go back to it." : "Nothing yet. Start by tapping Pay.";
+  $("logHint").textContent = steps.length ? "Select a step to jump to it." : "Nothing yet.";
 
-  let tone = "", head, detail;
-  if (s.charges > 1) {
-    tone = "bad"; head = `The card was charged ${s.charges === 2 ? "twice" : "three times"}`;
-    detail = verdict?.broken ? `Blood tries the shortest sequences first. The quickest way to break this takes ${verdict.broken.length} steps.` : `You broke it in ${steps.findIndex(x => unpack(x.after).charges > 1) + 1} steps.`;
-  } else if (verdict?.states) {
-    tone = "good"; head = "Nothing you can do charges it twice";
-    detail = `Blood checked all ${verdict.states.toLocaleString("en-US")} states this checkout can reach.`;
-  } else if (verdict?.undecided) { head = "The search stopped early"; detail = "Nothing was proved either way."; }
-  else if (verdict?.broken) { head = "Replaying what Blood found"; detail = `${verdict.broken.length} steps, one at a time.`; }
-  else { head = "Charged correctly so far"; detail = "Use the buttons below to decide what happens next."; }
-  $("verdict").className = `verdict ${tone}`; $("headline").textContent = head; $("detail").textContent = detail;
+  const safe = results[fix].states;
+  let tone = "", count = step ? `Step ${at}${playing ? ". Your turn" : ` of ${steps.length}`}` : playing ? "Your turn" : "Before anything happens";
+  let head = step ? sentence(step.action, stateAt(at - 1), step.after) : "The customer is about to pay";
+  let detail = step ? note(step.action, stateAt(at - 1), step.after) : "";
+  if (twice) {
+    tone = "bad"; head = s.charges === 2 ? "The card was charged twice" : "The card was charged three times"; detail = WHY[fix];
+  } else if (ended && safe) {
+    tone = "good"; head = "The card was charged once"; detail = `${WHY[2]} Blood checked all ${safe.toLocaleString("en-US")} situations this checkout can get into, and none of them charges twice.`;
+  } else if (playing && !step) {
+    detail = safe ? "Press the buttons below to choose what happens next. Blood checked every possibility here, so you won't manage it." : "Press the buttons below to choose what happens next. Can you get the card charged twice?";
+  }
+  $("player").className = `player ${tone}`; $("count").textContent = count; $("headline").textContent = head; $("detail").textContent = detail;
+
+  $("controls").innerHTML = playing
+    ? `<button class="do" id="restart" ${steps.length ? "" : "disabled"}>Start over</button><button class="do plain push" id="watch">Show me instead</button>`
+    : (ended ? `<button class="do ${tone === "bad" ? "" : "main"}" id="play">Watch it happen</button>` : `<button class="do main" id="play">${timer ? "Pause" : "Play"}</button>`) +
+      `<button class="do" id="back" ${at ? "" : "disabled"}>Back</button><button class="do" id="next" ${ended ? "disabled" : ""}>Next</button>` +
+      (ended && tone === "bad" ? `<button class="do main" id="fixit">See the one that works</button>` : "") +
+      `<button class="do plain push" id="try">Try it yourself</button>`;
 }
 
-function reset() { clearInterval(timer); steps = []; at = 0; verdict = null; draw(); }
+function pause() { clearInterval(timer); timer = 0; }
 
-function find(animate) {
-  reset();
-  verdict = search();
-  $("meta").textContent = `The last search took ${searchMs < 1 ? "under 1" : Math.round(searchMs)} ms in your browser. The whole Blood program is ${(atob(WASM).length / 1024).toFixed(0)} KB.`;
-  (verdict.broken ?? []).forEach(add);
-  if (animate && steps.length && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-    timer = setInterval(() => { at++; draw(); if (at >= steps.length) clearInterval(timer); }, 900);
-  else at = steps.length;
-  draw();
+/** Loads the path to watch. A safe fix has no bad path, so it replays the one that broke "Check the order first". */
+function watch(from) {
+  pause(); playing = false; steps = [];
+  (results[fix].broken ?? results[1].broken ?? []).forEach(add);
+  at = from === "end" ? steps.length : 0;
 }
+
+function play() {
+  if (at === steps.length) at = 0;
+  timer = setInterval(() => { at++; if (at >= steps.length) pause(); draw(); }, 1600);
+}
+
+const CLICKS = {
+  play: () => timer ? pause() : play(),
+  back: () => { pause(); at--; },
+  next: () => { pause(); at++; },
+  try: () => { pause(); playing = true; steps = []; at = 0; },
+  restart: () => { steps = []; at = 0; },
+  watch: () => { watch(); play(); },
+  fixit: () => { fix = 2; watch(); play(); },
+};
 
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "find") return find(true);
-  if (b.id === "reset") return reset();
-  if (b.dataset.fix) { fix = +b.dataset.fix; return reset(); }
-  clearInterval(timer);
-  if (b.dataset.at) { at = +b.dataset.at; return draw(); }
-  if (b.dataset.act) { steps.length = at; verdict = null; add(+b.dataset.act); at++; draw(); }
+  const had = b.id;
+  if (b.dataset.fix) { fix = +b.dataset.fix; if (playing) { steps = []; at = 0; } else { watch(); play(); } }
+  else if (b.dataset.at) { pause(); at = +b.dataset.at; }
+  else if (b.dataset.act) { steps.length = at; add(+b.dataset.act); at++; }
+  else CLICKS[b.id]?.();
+  draw();
+  // Redrawing replaces the button that was pressed, so give keyboard users their place back.
+  if (had) ($(had)?.disabled === false ? $(had) : $("controls").querySelector("button:not(:disabled)"))?.focus({ preventScroll: true });
 });
 
 WebAssembly.instantiate(Uint8Array.from(atob(WASM), c => c.charCodeAt(0)), {}).then(({ instance }) => {
   blood = instance.exports;
   blood.__wasm_call_ctors?.();
+  results = [0, 1, 2].map(search);
+  $("meta").textContent = `Checking all three took ${searchMs < 1 ? "under 1" : Math.round(searchMs)} ms in your browser. The whole Blood program is ${(atob(WASM).length / 1024).toFixed(0)} KB.`;
   const boot = saved => {
-    if (saved?.steps) { fix = saved.fix; saved.steps.forEach(add); at = saved.at; draw(); } else find(false);
+    if (saved?.steps) { fix = saved.fix; playing = saved.playing; saved.steps.forEach(add); at = saved.at; } else watch("end");
+    draw();
   };
   const hot = window.claude?.hot;
-  hot?.snapshot(() => ({ fix, at, steps: steps.map(x => x.action) }));
+  hot?.snapshot(() => ({ fix, at, playing, steps: steps.map(x => x.action) }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }).catch(err => { $("headline").textContent = "The checker did not load"; $("detail").textContent = String(err); });
 </script>
