@@ -15,20 +15,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <style>
-/* Layout: pick a protection, then a player says what is happening in one sentence; the panel where it happens lights up. */
+/* White page, soft grey boxes, no outlines. Blue means "you can press this" or "it is happening here".
+   Layout: pick a protection, then a player says what is happening in one sentence; the panel where it happens lights up. */
 :root {
-  --paper: #e9eff1; --sheet: #fbfdfd; --ink: #14282f; --quiet: #54686f; --rule: #c3d0d4;
-  --action: #0b5c72; --on-action: #ffffff; --alarm: #b8261b; --alarm-wash: #fbe3df; --safe: #1c6b45; --safe-wash: #dcf0e4;
+  --paper: #ffffff; --sheet: #f4f6f9; --ink: #161a23; --quiet: #5b6472; --rule: #dde2ea;
+  --action: #2456e6; --action-wash: #e6edfe; --alarm: #c4271b; --alarm-wash: #fdebe9; --safe: #13734a; --safe-wash: #e4f5eb;
+  --lift: 0 1px 2px rgb(22 26 35 / .1), 0 2px 8px rgb(22 26 35 / .06);
   --display: "Schibsted Grotesk", "Segoe UI", sans-serif; --data: "Martian Mono", Consolas, monospace;
   color-scheme: light;
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --paper: #0f1b20; --sheet: #18282e; --ink: #e4eef0; --quiet: #9ab0b7; --rule: #324a52;
-  --action: #7cc9dd; --on-action: #0b1b20; --alarm: #ff8f80; --alarm-wash: #44211e; --safe: #7fd3a4; --safe-wash: #17382a; color-scheme: dark;
-} }
-:root[data-theme="dark"] {
-  --paper: #0f1b20; --sheet: #18282e; --ink: #e4eef0; --quiet: #9ab0b7; --rule: #324a52;
-  --action: #7cc9dd; --on-action: #0b1b20; --alarm: #ff8f80; --alarm-wash: #44211e; --safe: #7fd3a4; --safe-wash: #17382a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--display); }
@@ -39,43 +33,44 @@ h2 { font-size: .95rem; font-weight: 700; }
 .lede { color: var(--quiet); max-width: 65ch; margin-top: 10px; }
 button { font: 500 .9rem/1.25 var(--display); color: inherit; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
-.do { background: var(--sheet); color: var(--action); border: 1.5px solid var(--action); border-radius: 6px; padding: 8px 12px; min-height: 40px; }
-.do:hover, .do.main { background: var(--action); color: var(--on-action); }
+.do { background: var(--paper); color: var(--ink); border: 0; border-radius: 8px; padding: 9px 14px; min-height: 40px; box-shadow: var(--lift); }
+.do:hover { color: var(--action); }
+.do.main, .do[data-act] { background: var(--action); color: #fff; } .do.main:hover, .do[data-act]:hover { background: #1a44bd; color: #fff; }
 .do:disabled { opacity: .45; cursor: default; }
 
 .fixes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.fixes button { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 13px 15px; text-align: left; display: grid; gap: 3px; align-content: start; }
-.fixes button:hover { border-color: var(--ink); }
+.fixes button { background: var(--sheet); border: 0; border-radius: 12px; padding: 15px 17px; text-align: left; display: grid; gap: 3px; align-content: start; }
+.fixes button:hover { background: #ebeff5; }
+.fixes button[aria-pressed="true"] { background: var(--action-wash); } .fixes [aria-pressed="true"] b { color: var(--action); }
 .fixes b { font-weight: 700; font-size: 1.02rem; } .fixes span { color: var(--quiet); font-size: .88rem; }
-.fixes [aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .fixes em { font-style: normal; font-weight: 700; font-size: .88rem; margin-top: 5px; } .fixes .bad { color: var(--alarm); } .fixes .good { color: var(--safe); }
 
-.player { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 14px; }
-.player.bad { background: var(--alarm-wash); border-color: var(--alarm); } .player.good { background: var(--safe-wash); border-color: var(--safe); }
+.player { background: var(--sheet); border-radius: 12px; padding: 18px; display: grid; gap: 14px; }
+.player.bad { background: var(--alarm-wash); } .player.good { background: var(--safe-wash); }
 .say { min-height: 6.9rem; display: grid; gap: 4px; align-content: start; }
 .say small { font-size: .88rem; font-weight: 500; color: var(--quiet); }
 .say strong { font-size: clamp(1.25rem, 2.6vw, 1.7rem); line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
 .say p { max-width: 68ch; } .bad .say strong { color: var(--alarm); } .good .say strong { color: var(--safe); }
 .bad .say small, .good .say small { color: var(--ink); }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .controls .push { margin-left: auto; }
-.do.plain { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.do.plain { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
 .do.plain:hover { background: none; color: var(--ink); }
 
 .stage { display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 22px; align-items: start; }
 .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr); gap: 14px; }
-.panel { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 318px; transition: border-color .2s, box-shadow .2s; }
-.panel.now { border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 28%, transparent); }
+.panel { background: var(--sheet); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 318px; transition: background .25s; }
+.panel.now { background: var(--action-wash); } .panel.now h2 { color: var(--action); }
 
 .log ol { list-style: none; padding: 0; margin-top: 10px; }
 .log button { width: 100%; display: grid; grid-template-columns: 26px 1fr; gap: 6px; text-align: left; background: none; border: 0; border-left: 3px solid var(--rule); padding: 7px 8px 7px 10px; font-weight: 400; }
 .log i { font: 600 .74rem/1.55 var(--data); color: var(--quiet); }
 .log button:hover { background: var(--sheet); }
 .log .later { color: var(--quiet); }
-.log [aria-current] { border-color: var(--action); background: var(--sheet); font-weight: 700; color: var(--ink); }
-.log .hit[aria-current] { border-color: var(--alarm); color: var(--alarm); } .log .hit[aria-current] i { color: inherit; }
+.log [aria-current] { border-color: var(--action); background: var(--action-wash); font-weight: 700; color: var(--ink); }
+.log .hit[aria-current] { background: var(--alarm-wash); border-color: var(--alarm); color: var(--alarm); } .log .hit[aria-current] i { color: inherit; }
 .log p { color: var(--quiet); font-size: .9rem; margin-top: 10px; }
 
-.phone { border: 1.5px solid var(--ink); border-radius: 18px; padding: 20px 14px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
+.phone { background: var(--paper); box-shadow: var(--lift); border-radius: 18px; padding: 20px 14px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
 .phone .price { font: 600 1.5rem/1 var(--data); } .phone p { font-size: .92rem; } .phone .err { color: var(--alarm); font-weight: 700; }
 .spin { width: 30px; height: 30px; margin: 0 auto; border: 3px solid var(--rule); border-top-color: var(--action); border-radius: 50%; animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
@@ -85,15 +80,21 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--action); outlin
 .order { font: 400 .76rem/1.5 var(--data); display: flex; justify-content: space-between; gap: 8px; }
 .order b { font-weight: 600; } .order .paid { color: var(--safe); }
 
-.line { font: 400 .76rem/1.5 var(--data); display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px; border-radius: 5px; border: 1.5px solid var(--rule); }
-.line span { color: var(--quiet); } .line.dup { background: var(--alarm-wash); border-color: var(--alarm); color: var(--alarm); font-weight: 600; } .line.dup span { color: inherit; }
-.line.skip { border-style: dashed; color: var(--quiet); }
-.total { margin-top: auto; border-top: 1.5px solid var(--ink); padding-top: 10px; font: 600 .84rem/1.4 var(--data); display: flex; justify-content: space-between; }
+.line { font: 400 .76rem/1.5 var(--data); display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 11px; border-radius: 8px; background: var(--paper); box-shadow: var(--lift); }
+.line span { color: var(--quiet); } .line.dup { background: var(--alarm); color: #fff; font-weight: 600; } .line.dup span { color: inherit; }
+.line.skip { background: none; box-shadow: none; border: 1.5px dashed #b9c2cf; color: var(--quiet); }
+.total { margin-top: auto; border-top: 1.5px solid var(--rule); padding-top: 10px; font: 600 .84rem/1.4 var(--data); display: flex; justify-content: space-between; }
 .empty { color: var(--quiet); font-size: .9rem; }
+.how { display: grid; gap: 14px; padding-top: 18px; }
+.how h2 { font-size: 1.45rem; font-weight: 800; letter-spacing: -.01em; } .how > p { max-width: 68ch; }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.way { background: var(--sheet); border-radius: 12px; padding: 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.way h3 { margin: 0; font-size: 1.08rem; } .way b { font-weight: 700; } .way .bad { color: var(--alarm); } .way .good { color: var(--safe); }
+.way pre { margin: 0; background: var(--paper); border-radius: 8px; padding: 13px; overflow-x: auto; font: 400 .74rem/1.75 var(--data); }
 footer { color: var(--quiet); font-size: .86rem; max-width: 78ch; display: grid; gap: 6px; } footer a { color: var(--action); }
 @media (max-width: 920px) { .stage { grid-template-columns: 1fr; } .log { order: 2; } }
 @media (max-width: 720px) {
-  main { gap: 16px; padding-top: 22px; } .panels, .fixes { grid-template-columns: 1fr; } .fixes { gap: 8px; } .fixes button { padding: 10px 13px; }
+  main { gap: 16px; padding-top: 22px; } .panels, .fixes, .ways { grid-template-columns: 1fr; } .fixes { gap: 8px; } .fixes button { padding: 10px 13px; }
   .panel { min-height: 0; } .player { padding: 14px; position: sticky; top: 8px; z-index: 1; box-shadow: 0 6px 18px rgb(0 0 0 / .16); } .say { min-height: 8.6rem; } .controls .push { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .panel { transition: none; } }
@@ -103,7 +104,7 @@ footer { color: var(--quiet); font-size: .86rem; max-width: 78ch; display: grid;
 <main>
   <header>
     <h1>Can this checkout charge a card twice?</h1>
-    <p class="lede">A customer taps Pay, the page times out, so they tap Pay again. Whether they pay once or twice depends on how the server protects itself. Pick one:</p>
+    <p class="lede">You buy a $49 kettle. The page freezes, so you tap Pay again. Do you pay once or twice? That depends on how the shop's server protects you. Pick one:</p>
   </header>
 
   <div class="fixes" id="fixes" role="group" aria-label="How the server protects itself">
@@ -126,9 +127,28 @@ footer { color: var(--quiet); font-size: .86rem; max-width: 78ch; display: grid;
     </div>
   </div>
 
+  <section class="how">
+    <h2>How Blood finds the bug</h2>
+    <p>Each tap, check and charge can happen at an awkward moment, and the bug only shows up when they land in an unlucky sequence. The question is who has to think of that sequence.</p>
+    <div class="ways">
+      <div class="way"><h3>Ordinary tests: you think of it</h3>
+        <p>You write out each sequence by hand. This one is the normal purchase:</p>
+        <pre>play(.CheckOrder, [
+    .Tap, .Check(0), .Charge(0), .Save(0), .Reply(0)
+]).charges == 1</pre>
+        <p>We wrote three tests like this for “Check the order first”. <b class="bad">All three pass, and the bug is still there.</b></p></div>
+      <div class="way"><h3>Blood's checker: it thinks of it</h3>
+        <p>You write the rule once, and Blood looks for any sequence that breaks it:</p>
+        <pre>if s.charges &gt; 1 {
+    broken.push("card charged twice")
+}</pre>
+        <p><b class="good">It finds the 7 steps nobody tested.</b> With one key per order it goes through all 311 situations and finds nothing wrong.</p></div>
+    </div>
+  </section>
+
   <footer>
     <p id="meta"></p>
-    <p>This checks a small model of a checkout with up to three taps of Pay, not a real payment system. The rules and the search are written in <a href="https://blood-lang.org/">Blood</a>, an early pre-alpha language, and compiled to WebAssembly.</p>
+    <p>This checks a small model of a checkout with up to three taps of Pay, not a real payment system. The rules and the search are written in <a href="https://blood-lang.org/">Blood</a>, an early pre-alpha language, and compiled to WebAssembly. The code samples above are shortened.</p>
   </footer>
 </main>
 
